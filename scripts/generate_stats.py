@@ -1,188 +1,276 @@
 #!/usr/bin/env python3
-"""Generates self-hosted GitHub stats cards (SVG) so nothing depends on third-party widget servers.
+"""Regenerate assets/stats-light.svg and assets/stats-dark.svg from the GitHub API.
 
-Usage:
-    GH_TOKEN=... python scripts/generate_stats.py <username>
-    python scripts/generate_stats.py --demo          # preview with sample data
+Uses only the Python standard library. Reads:
+  GITHUB_TOKEN  token for the GitHub API (the workflow passes the built-in token)
+  GH_USER       GitHub username (defaults to charanpagadala07)
+
+All data is fetched before anything is written. If any API call fails, the
+script exits with an error and leaves the existing files untouched.
+
+  python scripts/generate_stats.py               # fetch real data and write files
+  python scripts/generate_stats.py --placeholder # write the "waiting for first update" state
 """
 import json
-import math
 import os
+import re
 import sys
+import time
+import urllib.error
 import urllib.request
-from html import escape
+from datetime import datetime
+from xml.sax.saxutils import escape
 
-OUT_DIR = os.path.join(os.path.dirname(__file__), "..", "assets")
+USER = os.environ.get("GH_USER", "charanpagadala07")
+TOKEN = os.environ.get("GITHUB_TOKEN", "")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ASSETS = os.path.join(ROOT, "assets")
+README = os.path.join(ROOT, "README.md")
 
-QUERY = """
-query($login: String!) {
-  user(login: $login) {
-    followers { totalCount }
-    repositories(ownerAffiliations: OWNER, isFork: false, first: 100, privacy: PUBLIC) {
-      totalCount
-      nodes {
-        stargazerCount
-        languages(first: 10, orderBy: {field: SIZE, direction: DESC}) {
-          edges { size node { name color } }
-        }
-      }
-    }
-    contributionsCollection {
-      totalCommitContributions
-      totalPullRequestContributions
-      totalIssueContributions
-      totalPullRequestReviewContributions
-    }
-  }
+# Repositories shown under "Main projects", with the name to display.
+MAIN_PROJECTS = [
+    ("Arhataa.ai", "Arhataa.ai"),
+    ("Arhata-backend", "Arhata-backend"),
+    ("Fitness-Recommendation-Application", "Fitness Recommendation"),
+    ("Gestura", "Gestura"),
+    ("leetcode-practice", "leetcode-practice"),
+]
+TOP_LANGUAGES = 5
+
+THEMES = {
+    "light": "#1F2328",
+    "dark": "#E6EDF3",
 }
-"""
-
-STYLE = """<style>
-:root{--bg:#0d1117;--border:#30363d;--fg:#e6edf3;--muted:#8b949e;--track:#21262d;--accent:#58a6ff}
-@media (prefers-color-scheme: light){:root{--bg:#ffffff;--border:#d0d7de;--fg:#1f2328;--muted:#656d76;--track:#eaeef2;--accent:#0969da}}
-text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif}
-.title{font-size:15px;font-weight:600;fill:var(--fg)}
-.label{font-size:11px;fill:var(--muted);letter-spacing:.4px;text-transform:uppercase}
-.value{font-size:24px;font-weight:600;fill:var(--fg)}
-.lang{font-size:12px;fill:var(--fg)}
-.pct{font-size:12px;fill:var(--muted)}
-.sub{font-size:11px;fill:var(--muted)}
-</style>"""
+BLUE = "#2F81F7"
+GREEN = "#1A9E75"
+FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"
 
 
-def fetch(login, token):
-    req = urllib.request.Request(
-        "https://api.github.com/graphql",
-        data=json.dumps({"query": QUERY, "variables": {"login": login}}).encode(),
-        headers={"Authorization": f"bearer {token}", "Content-Type": "application/json"},
+# ---------------------------------------------------------------- API calls
+
+def request(url, payload=None):
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": f"{USER}-profile-stats",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    if TOKEN:
+        headers["Authorization"] = f"Bearer {TOKEN}"
+    data = None
+    if payload is not None:
+        data = json.dumps(payload).encode()
+        headers["Content-Type"] = "application/json"
+    last_error = None
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, data=data, headers=headers)
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return json.loads(resp.read().decode())
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as err:
+            last_error = err
+            time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"GitHub API request failed: {url}: {last_error}")
+
+
+def fetch_stats():
+    user = request(f"https://api.github.com/users/{USER}")
+    public_repos = int(user["public_repos"])
+
+    repos, page = [], 1
+    while True:
+        batch = request(
+            f"https://api.github.com/users/{USER}/repos?type=owner&per_page=100&page={page}"
+        )
+        if not isinstance(batch, list):
+            raise RuntimeError("Unexpected response while listing repositories")
+        repos.extend(batch)
+        if len(batch) < 100:
+            break
+        page += 1
+
+    totals = {}
+    for repo in repos:
+        if repo.get("fork"):
+            continue
+        langs = request(repo["languages_url"])
+        if not isinstance(langs, dict):
+            raise RuntimeError(f"Unexpected languages response for {repo['name']}")
+        for name, size in langs.items():
+            totals[name] = totals.get(name, 0) + int(size)
+    total_bytes = sum(totals.values())
+    languages = []
+    if total_bytes:
+        ranked = sorted(totals.items(), key=lambda kv: (-kv[1], kv[0]))[:TOP_LANGUAGES]
+        languages = [(name, round(size * 100 / total_bytes, 1)) for name, size in ranked]
+
+    query = {
+        "query": "query($login:String!){user(login:$login){contributionsCollection"
+        "{contributionCalendar{totalContributions}}}}",
+        "variables": {"login": USER},
+    }
+    result = request("https://api.github.com/graphql", query)
+    if "errors" in result or not result.get("data", {}).get("user"):
+        raise RuntimeError(f"GraphQL error: {result.get('errors')}")
+    contributions = int(
+        result["data"]["user"]["contributionsCollection"]["contributionCalendar"]["totalContributions"]
     )
-    with urllib.request.urlopen(req, timeout=30) as r:
-        payload = json.load(r)
-    if "errors" in payload:
-        raise SystemExit(f"GraphQL error: {payload['errors']}")
-    u = payload["data"]["user"]
-    c = u["contributionsCollection"]
-    langs = {}
-    stars = 0
-    for repo in u["repositories"]["nodes"]:
-        stars += repo["stargazerCount"]
-        for e in repo["languages"]["edges"]:
-            n = e["node"]
-            d = langs.setdefault(n["name"], {"size": 0, "color": n["color"] or "#8b949e"})
-            d["size"] += e["size"]
+
+    by_name = {r["name"]: r for r in repos}
+    projects = []
+    for repo_name, label in MAIN_PROJECTS:
+        repo = by_name.get(repo_name)
+        if not repo:
+            print(f"warning: {repo_name} not found among public repos, skipping", file=sys.stderr)
+            continue
+        pushed = datetime.strptime(repo["pushed_at"], "%Y-%m-%dT%H:%M:%SZ")
+        projects.append({
+            "label": label,
+            "language": repo.get("language") or "",
+            "updated": pushed.strftime("%b %Y"),
+        })
+
     return {
-        "login": login,
-        "commits": c["totalCommitContributions"],
-        "prs": c["totalPullRequestContributions"],
-        "issues": c["totalIssueContributions"],
-        "reviews": c["totalPullRequestReviewContributions"],
-        "stars": stars,
-        "repos": u["repositories"]["totalCount"],
-        "followers": u["followers"]["totalCount"],
-        "langs": langs,
+        "public_repos": public_repos,
+        "contributions": contributions,
+        "languages": languages,
+        "projects": projects,
     }
 
 
-def stats_svg(d):
-    items = [
-        ("Commits (12 mo)", d["commits"]),
-        ("Pull requests", d["prs"]),
-        ("Issues", d["issues"]),
-        ("Stars earned", d["stars"]),
-        ("Public repos", d["repos"]),
-        ("Followers", d["followers"]),
-    ]
-    cells = []
-    for i, (label, val) in enumerate(items):
-        x = 28 + (i % 3) * 150
-        y = 78 + (i // 3) * 62
-        cells.append(
-            f'<text class="value" x="{x}" y="{y}">{val:,}</text>'
-            f'<text class="label" x="{x}" y="{y + 18}">{escape(label)}</text>'
-        )
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="495" height="215" viewBox="0 0 495 215" role="img" aria-label="GitHub activity summary">
-{STYLE}
-<rect x=".5" y=".5" width="494" height="214" rx="10" fill="var(--bg)" stroke="var(--border)"/>
-<text class="title" x="28" y="36">GitHub Activity</text>
-<text class="sub" x="467" y="36" text-anchor="end">@{escape(d['login'])}</text>
-<line x1="28" y1="48" x2="467" y2="48" stroke="var(--border)"/>
-{''.join(cells)}
-</svg>"""
+# ---------------------------------------------------------------- SVG output
+
+def style(text_color):
+    return (
+        "<style>"
+        f"text{{font-family:{FONT};fill:{text_color}}}"
+        ".b{font-weight:600}.m{fill-opacity:.68}"
+        f".blue{{fill:{BLUE}}}.green{{fill:{GREEN}}}"
+        ".f{animation:f .8s ease-out both}.d1{animation-delay:.15s}.d2{animation-delay:.3s}"
+        "@keyframes f{from{opacity:0}to{opacity:1}}"
+        "@media (prefers-reduced-motion:reduce){.f{animation:none}}"
+        "</style>"
+    )
 
 
-def langs_svg(d, top=6):
-    total = sum(v["size"] for v in d["langs"].values()) or 1
-    ranked = sorted(d["langs"].items(), key=lambda kv: kv[1]["size"], reverse=True)
-    shown = ranked[:top]
-    rest = sum(v["size"] for _, v in ranked[top:])
-    rows = [(n, v["size"] / total * 100, v["color"]) for n, v in shown]
-    if rest:
-        rows.append(("Other", rest / total * 100, "#6e7681"))
-
-    cx, cy, r, sw = 105, 128, 50, 20
-    circ = 2 * math.pi * r
-    arcs, offset = [], 0.0
-    for _, pct, color in rows:
-        seg = circ * pct / 100
-        gap = 1.5 if len(rows) > 1 else 0
-        arcs.append(
-            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{color}" stroke-width="{sw}" '
-            f'stroke-dasharray="{max(seg - gap, 0.1):.2f} {circ:.2f}" stroke-dashoffset="{-offset:.2f}" '
-            f'transform="rotate(-90 {cx} {cy})"/>'
-        )
-        offset += seg
-
-    legend = []
-    for i, (name, pct, color) in enumerate(rows):
-        y = 74 + i * 22
-        legend.append(
-            f'<circle cx="215" cy="{y - 4}" r="4" fill="{color}"/>'
-            f'<text class="lang" x="228" y="{y}">{escape(name)}</text>'
-            f'<text class="pct" x="467" y="{y}" text-anchor="end">{pct:.1f}%</text>'
-            f'<rect x="228" y="{y + 5}" width="239" height="3" rx="1.5" fill="var(--track)"/>'
-            f'<rect x="228" y="{y + 5}" width="{max(239 * pct / 100, 2):.1f}" height="3" rx="1.5" fill="{color}"/>'
-        )
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="495" height="215" viewBox="0 0 495 215" role="img" aria-label="Most used languages">
-{STYLE}
-<rect x=".5" y=".5" width="494" height="214" rx="10" fill="var(--bg)" stroke="var(--border)"/>
-<text class="title" x="28" y="36">Languages</text>
-<text class="sub" x="467" y="36" text-anchor="end">by code size</text>
-<line x1="28" y1="48" x2="467" y2="48" stroke="var(--border)"/>
-<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="var(--track)" stroke-width="{sw}"/>
-{''.join(arcs)}
-{''.join(legend)}
-</svg>"""
+def frame(width, height, title, desc, body, text_color):
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}" role="img" aria-labelledby="t d">'
+        f'<title id="t">{escape(title)}</title><desc id="d">{escape(desc)}</desc>'
+        f"{style(text_color)}"
+        f'<rect x="1" y="1" width="{width - 2}" height="{height - 2}" rx="12" fill="none" '
+        f'stroke="{text_color}" stroke-opacity=".16"/>'
+        f"{body}</svg>\n"
+    )
 
 
-DEMO = {
-    "login": "demo", "commits": 412, "prs": 18, "issues": 6, "reviews": 3,
-    "stars": 27, "repos": 14, "followers": 31,
-    "langs": {
-        "JavaScript": {"size": 52000, "color": "#f1e05a"},
-        "Python": {"size": 31000, "color": "#3572A5"},
-        "Java": {"size": 22000, "color": "#b07219"},
-        "CSS": {"size": 9000, "color": "#563d7c"},
-        "HTML": {"size": 6000, "color": "#e34c26"},
-        "TypeScript": {"size": 4000, "color": "#3178c6"},
-        "Shell": {"size": 1500, "color": "#89e051"},
-    },
-}
+def render_placeholder(text_color):
+    body = (
+        '<text x="28" y="44" font-size="19" class="b">GitHub activity</text>'
+        '<text x="28" y="92" font-size="22" class="b blue">Waiting for first update</text>'
+        '<text x="28" y="122" font-size="15" class="m">These stats are generated daily from the'
+        '</text><text x="28" y="144" font-size="15" class="m">GitHub API by a GitHub Actions workflow.</text>'
+    )
+    return frame(600, 176, "GitHub activity: waiting for first update",
+                 "Stats will appear after the update workflow runs for the first time.",
+                 body, text_color)
+
+
+def render_stats(stats, text_color):
+    parts = ['<text x="28" y="44" font-size="19" class="b">GitHub activity</text>']
+
+    parts.append('<g class="f">')
+    for x, value, label in (
+        (28, stats["public_repos"], "public repositories"),
+        (236, stats["contributions"], "contributions in the last year"),
+    ):
+        parts.append(f'<text x="{x}" y="96" font-size="34" class="b blue">{value:,}</text>')
+        parts.append(f'<text x="{x}" y="120" font-size="14" class="m">{label}</text>')
+    parts.append("</g>")
+
+    parts.append('<g class="f d1">')
+    parts.append('<text x="28" y="166" font-size="15" class="b green">Top languages</text>')
+    y = 196
+    top = stats["languages"][0][1] if stats["languages"] else 1
+    for name, pct in stats["languages"]:
+        bar = max(4, round(96 * pct / top))
+        parts.append(f'<text x="28" y="{y}" font-size="15">{escape(name[:14])}</text>')
+        parts.append(f'<rect x="146" y="{y - 9}" width="96" height="8" rx="4" '
+                     f'fill="{text_color}" fill-opacity=".1"/>')
+        parts.append(f'<rect x="146" y="{y - 9}" width="{bar}" height="8" rx="4" fill="{BLUE}"/>')
+        parts.append(f'<text x="296" y="{y}" font-size="14" text-anchor="end" class="m">{pct:g}%</text>')
+        y += 30
+    if not stats["languages"]:
+        parts.append(f'<text x="28" y="{y}" font-size="14" class="m">No language data</text>')
+    parts.append("</g>")
+
+    parts.append('<g class="f d2">')
+    parts.append('<text x="332" y="166" font-size="15" class="b green">Main projects</text>')
+    y = 194
+    for project in stats["projects"]:
+        meta = " · ".join(p for p in (project["language"], "updated " + project["updated"]) if p)
+        parts.append(f'<text x="332" y="{y}" font-size="15" class="b">{escape(project["label"])}</text>')
+        parts.append(f'<text x="332" y="{y + 18}" font-size="13" class="m">{escape(meta)}</text>')
+        y += 40
+    parts.append("</g>")
+
+    rows = max(len(stats["languages"]) * 30 + 196, len(stats["projects"]) * 40 + 194)
+    height = rows + 4
+    langs = ", ".join(f"{n} {p:g}%" for n, p in stats["languages"])
+    desc = (f"{stats['public_repos']} public repositories, {stats['contributions']} contributions "
+            f"in the last year. Top languages: {langs}. Main projects: "
+            + ", ".join(p["label"] for p in stats["projects"]) + ".")
+    return frame(600, height, "GitHub activity", desc, "".join(parts), text_color)
+
+
+# ---------------------------------------------------------------- writing
+
+def write_atomic(path, content):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(content)
+    os.replace(tmp, path)
+
+
+def readme_summary(stats):
+    langs = ", ".join(f"{n} {p:g}%" for n, p in stats["languages"]) or "no data"
+    return (f"Public repositories: {stats['public_repos']} · "
+            f"Contributions in the last year: {stats['contributions']:,} · "
+            f"Top languages: {langs}")
+
+
+def update_readme(summary):
+    if not os.path.exists(README):
+        return
+    with open(README, encoding="utf-8") as fh:
+        text = fh.read()
+    pattern = re.compile(r"(<!-- stats:start -->)(.*?)(<!-- stats:end -->)", re.S)
+    if not pattern.search(text):
+        return
+    new = pattern.sub(lambda m: f"{m.group(1)}\n{summary}\n{m.group(3)}", text)
+    if new != text:
+        write_atomic(README, new)
 
 
 def main():
-    if "--demo" in sys.argv:
-        data, out = DEMO, os.path.join("/tmp", "demo")
+    os.makedirs(ASSETS, exist_ok=True)
+    if "--placeholder" in sys.argv:
+        outputs = {t: render_placeholder(c) for t, c in THEMES.items()}
+        summary = "Waiting for first update."
     else:
-        if len(sys.argv) < 2 or not os.environ.get("GH_TOKEN"):
-            raise SystemExit("usage: GH_TOKEN=... generate_stats.py <username>")
-        data, out = fetch(sys.argv[1], os.environ["GH_TOKEN"]), OUT_DIR
-    os.makedirs(out, exist_ok=True)
-    with open(os.path.join(out, "stats.svg"), "w", encoding="utf-8") as f:
-        f.write(stats_svg(data))
-    with open(os.path.join(out, "languages.svg"), "w", encoding="utf-8") as f:
-        f.write(langs_svg(data))
-    print("written to", out)
+        try:
+            stats = fetch_stats()
+        except Exception as err:  # keep the last good files
+            print(f"error: {err}\nExisting stats files were left unchanged.", file=sys.stderr)
+            return 1
+        outputs = {t: render_stats(stats, c) for t, c in THEMES.items()}
+        summary = readme_summary(stats)
+    for theme, svg in outputs.items():
+        write_atomic(os.path.join(ASSETS, f"stats-{theme}.svg"), svg)
+    update_readme(summary)
+    print(summary)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

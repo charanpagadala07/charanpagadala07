@@ -1,70 +1,100 @@
-<h1 align="center">Charan Pagadala</h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark.svg">
+  <img src="assets/header-light.svg" alt="Charan Pagadala, Java / Spring Boot Backend Developer">
+</picture>
 
-<p align="center">
-  <b>Software Developer</b> &nbsp;|&nbsp; Java &nbsp;·&nbsp; Spring Boot &nbsp;·&nbsp; Backend Engineering
-</p>
+I'm Charan Pagadala, a backend developer working with Java, Spring Boot, microservices, SQL, system design and LLM integration. I'm looking for Java / Spring Boot backend roles.
 
-<p align="center">
-  <a href="https://charanpagadala.vercel.app"><img src="https://img.shields.io/badge/Portfolio-0d1117?style=flat-square&logo=vercel&logoColor=white" alt="Portfolio" /></a>
-  <a href="https://linkedin.com/in/charanpagadala3011"><img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="LinkedIn" /></a>
-  <a href="mailto:charanpagadala236@gmail.com"><img src="https://img.shields.io/badge/Email-EA4335?style=flat-square&logo=gmail&logoColor=white" alt="Email" /></a>
-</p>
+**Education:** B.Tech CSE (AI & ML), TKR College of Engineering, Hyderabad. CGPA 8.59.
 
-<p align="center">
-  Computer Science graduate focused on building scalable backend systems, designing REST APIs<br/>
-  and understanding distributed architecture. Currently deepening Java, Spring Boot, SQL,<br/>
-  microservices and system design.
-</p>
+## Tech stack
 
----
+**Languages:** Java, SQL, JavaScript, Python<br>
+**Backend:** Spring Boot, Spring MVC, Spring Security, Hibernate, JPA, REST APIs, Microservices, Eureka, Node.js, Express.js, FastAPI<br>
+**Frontend:** React, HTML, CSS<br>
+**Database:** MySQL, PostgreSQL, MongoDB, Redis<br>
+**Cloud / Tools:** AWS, Docker, Linux, Git, GitHub, Postman, Kafka, RabbitMQ<br>
+**AI:** Google Gemini API, CNN, MediaPipe
 
-## Technical Skills
+## Projects
 
-| | |
-|:--|:--|
-| **Languages** | Java, JavaScript, Python, SQL |
-| **Backend** | Spring Boot, Spring MVC, Spring Security, Hibernate, JPA, REST APIs, Node.js, Express.js, FastAPI |
-| **Data & Messaging** | MySQL, PostgreSQL, MongoDB, Redis, Kafka, RabbitMQ |
-| **Frontend** | React.js, HTML, CSS |
-| **Cloud & Tooling** | AWS, Docker, Linux, Git, GitHub, Postman |
+<a href="https://github.com/charanpagadala07/Arhataa.ai">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/project-arhataa-dark.svg">
+    <img src="assets/project-arhataa-light.svg" alt="Arhataa.ai: AI candidate screening and shortlisting with a React frontend, Spring Boot microservices, secure authentication and LLM evaluation using Google Gemini.">
+  </picture>
+</a>
 
----
+Repos: [Arhataa.ai](https://github.com/charanpagadala07/Arhataa.ai) (platform) and [Arhata-backend](https://github.com/charanpagadala07/Arhata-backend) (API gateway, auth, applicant, screening and Eureka services)
+
+<a href="https://github.com/charanpagadala07/Fitness-Recommendation-Application">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/project-fitness-dark.svg">
+    <img src="assets/project-fitness-light.svg" alt="Fitness Recommendation Application: six Spring Boot microservices with Keycloak, Spring Cloud Gateway, Eureka, Config Server, RabbitMQ and Google Gemini recommendations.">
+  </picture>
+</a>
+
+<a href="https://github.com/charanpagadala07/Gestura">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/project-gestura-dark.svg">
+    <img src="assets/project-gestura-light.svg" alt="Gestura: real-time Indian Sign Language recognition that converts hand gestures into text and speech, built with Python, FastAPI, MediaPipe, OpenCV, scikit-learn and React.">
+  </picture>
+</a>
+
+<a href="https://github.com/charanpagadala07/leetcode-practice">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/project-leetcode-dark.svg">
+    <img src="assets/project-leetcode-light.svg" alt="leetcode-practice: Java data structures and algorithms solutions synced from LeetCode with LeetHub.">
+  </picture>
+</a>
+
+<details>
+<summary>Projects as text</summary>
+
+**[Arhataa.ai](https://github.com/charanpagadala07/Arhataa.ai)** + **[Arhata-backend](https://github.com/charanpagadala07/Arhata-backend)**<br>
+Problem: Recruiters lose hours manually reading resumes from large applicant pools.<br>
+Built: AI candidate screening and shortlisting with a React frontend, Spring Boot microservices (API gateway, auth, applicant, screening, Eureka), secure authentication and LLM evaluation with Google Gemini.<br>
+Tech: Java, Spring Boot, Microservices, Eureka, React, Google Gemini API
+
+**[Fitness Recommendation Application](https://github.com/charanpagadala07/Fitness-Recommendation-Application)**<br>
+Problem: Logged workouts alone don't tell users what to do next.<br>
+Built: Six Spring Boot microservices with Keycloak OAuth2, Spring Cloud Gateway, Eureka, Config Server and RabbitMQ messaging; Google Gemini generates personalised recommendations.<br>
+Tech: Java, Spring Boot, Spring Cloud, Keycloak, RabbitMQ, Google Gemini API
+
+**[Gestura: Indian Sign Language Recognition](https://github.com/charanpagadala07/Gestura)**<br>
+Problem: Sign language users struggle to communicate with people who don't sign.<br>
+Built: Real-time recognition that converts hand gestures into text and speech, using MediaPipe hand landmarks, an ML classifier, a FastAPI backend and a React UI.<br>
+Tech: Python, FastAPI, MediaPipe, OpenCV, scikit-learn, React, TypeScript
+
+**[leetcode-practice](https://github.com/charanpagadala07/leetcode-practice)**<br>
+Problem: Consistent, documented practice in data structures and algorithms.<br>
+Built: A collection of Java DSA solutions, automatically synced from LeetCode with LeetHub.<br>
+Tech: Java, Data Structures & Algorithms, LeetHub
+
+</details>
 
 ## Experience
 
-**Full Stack Developer Intern**, Starkin Solutions
-<sub>April 2025 – August 2025</sub>
+**Full Stack Developer Intern**, Starkin Solutions<br>
+April 2025 to August 2025
 
-- Built web applications using React.js, Node.js, Express.js and MongoDB.
-- Implemented role-based access control and multi-level approval workflows.
-- Contributed to AI-assisted document processing and cloud deployment.
-- Improved application performance and handled API integrations and communication workflows.
+- Built web applications with React, Node.js, Express and MongoDB
+- Implemented role-based access control and multi-level approval workflows
+- Worked on REST APIs, cloud deployment and AI-assisted document processing
 
----
+## GitHub stats
 
-## Featured Projects
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/stats-dark.svg">
+  <img src="assets/stats-light.svg" alt="GitHub activity: public repositories, contributions in the last year, top languages and main projects, updated daily from the GitHub API.">
+</picture>
 
-**Gestura: Indian Sign Language Recognition**
-Real-time sign recognition using MediaPipe hand landmarks and a CNN across 26 classes, reaching 98.3% accuracy.
-`Python` `CNN` `MediaPipe` `FastAPI` `React`
+<!-- stats:start -->
+Waiting for first update.
+<!-- stats:end -->
 
-**Lono: Digital Loan Management Platform**
-Loan management platform with multi-level approval workflows, AI-assisted document analysis and automated communication.
-`React.js` `Node.js` `Express.js` `MongoDB`
+## Contact
 
-**Pravishto: Online Pujari Booking Platform**
-Reusable frontend components, optimised API interactions and dynamic data handling with React Query.
-`React.js` `Node.js` `MongoDB`
-
----
-
-## GitHub Activity
-
-<p align="center">
-  <img src="assets/stats.svg" alt="GitHub activity summary" width="49%" />
-  <img src="assets/languages.svg" alt="Most used languages" width="49%" />
-</p>
-
----
-
-<p align="center"><sub>Open to backend and full-stack opportunities.</sub></p>
+Portfolio: [charanpagadala.vercel.app](https://charanpagadala.vercel.app)<br>
+LinkedIn: [linkedin.com/in/charanpagadala3011](https://linkedin.com/in/charanpagadala3011)<br>
+Email: [charanpagadala236@gmail.com](mailto:charanpagadala236@gmail.com)
