@@ -90,7 +90,7 @@ April 2025 to August 2025
 </picture>
 
 <!-- stats:start -->
-Public repositories: 25 · Contributions in the last year: 362 · Top languages: JavaScript 39.2%, Java 24.3%, TypeScript 14.9%, PHP 6.2%, Python 5.1%
+Public repositories: 25 · Contributions in the last year: 365 · Top languages: JavaScript 39.2%, Java 24.4%, TypeScript 14.9%, PHP 6.2%, Python 5.1%
 <!-- stats:end -->
 
 ## Contact
